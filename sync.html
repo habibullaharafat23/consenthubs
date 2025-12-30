@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Consent Sync Hub</title>
+<script>
+(function () {
+
+  const CHANNEL = 'GLOBAL_CONSENT_SYNC';
+  const KEY = 'GLOBAL_CONSENT_STATE';
+
+  const bc = ('BroadcastChannel' in window)
+    ? new BroadcastChannel(CHANNEL)
+    : null;
+
+  function broadcast(data) {
+    if (bc) bc.postMessage(data);
+    localStorage.setItem(KEY, JSON.stringify(data));
+  }
+
+  // Listen from sites
+  window.addEventListener('message', function (e) {
+    if (!e.data || !e.data.consent) return;
+
+    const payload = {
+      consent: e.data.consent,
+      ts: Date.now()
+    };
+
+    broadcast(payload);
+  });
+
+  // Relay to connected tabs
+  if (bc) {
+    bc.onmessage = function (e) {
+      parent.postMessage(e.data, '*');
+    };
+  }
+
+  // Storage fallback
+  window.addEventListener('storage', function (e) {
+    if (e.key === KEY && e.newValue) {
+      parent.postMessage(JSON.parse(e.newValue), '*');
+    }
+  });
+
+})();
+</script>
+</head>
+<body></body>
+</html>
